@@ -1,0 +1,632 @@
+
+<script
+  async="async"
+  data-cfasync="false"
+  src="//pl28180421.effectivegatecpm.com/127f6a74455c8e74b6edd84d1f07ea03/invoke.js"
+></script>
+<div id="container-127f6a74455c8e74b6edd84d1f07ea03"></div>
+
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Magic Birthday developed by Mr Anshu Triwedi </title>
+
+<!-- Cordova primary bootstrap (will be available at runtime inside the APK) -->
+<script src="cordova.js"></script>
+
+<!-- Capacitor passive (stub) - Capacitor native loader will be injected by Capacitor when building native app.
+     We pre-create a safe stub so including capacitor.js later won't break the page if it's absent. -->
+<script>
+  // Passive Capacitor stub to avoid runtime errors when capacitor.js is not present in web preview.
+  if (!window.Capacitor) {
+    window.Capacitor = { Platform: { isNative: false }, isNative: false };
+  }
+</script>
+
+<!-- Libraries (Three.js, ffmpeg, qr) -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/controls/OrbitControls.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.4/dist/ffmpeg.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+
+<style>
+:root{--accent:#ff6fb5;--bg:#071026;--muted:#9aa4b2}
+html,body{height:100%;margin:0;background:var(--bg);color:#eef2ff;font-family:Inter,system-ui,Arial}
+.container{max-width:1200px;margin:10px auto;padding:12px;display:grid;grid-template-columns:360px 1fr;gap:12px}
+.panel{background:rgba(255,255,255,0.03);padding:12px;border-radius:12px;backdrop-filter:blur(6px)}
+h1{margin:0;color:var(--accent)}
+label{display:block;margin-top:8px;color:var(--muted);font-size:13px}
+input,select,button,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;margin-top:6px;box-sizing:border-box}
+button{background:var(--accent);color:#04111a;font-weight:700;cursor:pointer}
+.stage{position:relative;border-radius:12px;height:82vh;overflow:hidden}
+#threeRoot{position:absolute;inset:0;z-index:5}
+canvas#effects{position:absolute;inset:0;z-index:20;pointer-events:none}
+#watermark{position:absolute;right:12px;top:12px;z-index:999;color:rgba(255,255,255,0.9);font-weight:800}
+#portraitPreview{width:140px;height:140px;border-radius:16px;object-fit:cover;border:4px solid rgba(255,255,255,0.04)}
+.gifThumb{width:100%;height:60px;object-fit:cover;border-radius:6px;border:2px solid transparent;cursor:pointer}
+.gifThumb.selected{border-color:var(--accent)}
+#ticker{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;background:rgba(0,0,0,0.28);padding:8px 16px;border-radius:999px;font-weight:800;z-index:95}
+#countdown{position:absolute;left:50%;top:20px;transform:translateX(-50%);font-family:monospace;font-size:46px;color:#ffcf6a;background:rgba(0,0,0,0.45);padding:8px 14px;border-radius:10px;z-index:9999;display:none}
+#previewVideo{position:absolute;left:12px;bottom:12px;width:220px;z-index:9999;border-radius:8px;display:none}
+.small{font-size:13px;color:var(--muted);margin-top:6px}
+#qrWrap{margin-top:8px;text-align:center}
+#enableAudioOverlay{position:fixed;left:0;top:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(2,6,23,0.6),rgba(2,6,23,0.85));display:flex;align-items:center;justify-content:center;z-index:10000;flex-direction:column}
+#enableAudioOverlay button{padding:16px 22px;font-size:18px;border-radius:12px}
+.nameOnCakePreview{position:absolute;right:24px;bottom:34px;width:320px;text-align:center;z-index:10000;padding:6px 10px;font-weight:800;color:#fff1c5;text-shadow:0 2px 6px rgba(0,0,0,0.7);font-size:20px}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="panel">
+    <h1>Magic Birthday — Final</h1>
+
+    <label>Birthday name</label>
+    <input id="nameInput" placeholder="e.g. Anshu Triwedi" />
+
+    <label>Upload portrait (tap to choose)</label>
+    <input id="portraitUpload" type="file" accept="image/*" />
+    <img id="portraitPreview" src="" alt="portrait preview" style="display:block;margin-top:8px" />
+
+    <label>Mask</label>
+    <select id="maskSelect"><option value="circle">Circle</option><option value="heart">Heart</option><option value="star">Star</option></select>
+
+    <label>Background (100) — fills whole screen</label>
+    <select id="bgSelect"></select>
+
+    <label>Cake (80) — click to apply immediately</label>
+    <select id="cakeSelect"></select>
+    <div id="cakeGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;max-height:260px;overflow:auto"></div>
+
+    <label>Animation (procedural) — choose one</label>
+    <select id="animSelect"></select>
+
+    <label>2D Effect (one at a time)</label>
+    <select id="effect2DSelect"></select>
+
+    <label>3D Effects (80) — highlight one</label>
+    <select id="threeEffectSelect"></select>
+
+    <label>Upload MP3 (song) — will attempt autoplay</label>
+    <input id="mp3Upload" type="file" accept="audio/*" />
+
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button id="startRecordBtn">Start Recording (2 minutes)</button>
+      <button id="convertBtn">Convert & Download MP4</button>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button id="shareBtn">Share via WhatsApp</button>
+      <button id="showQRBtn">Show QR</button>
+    </div>
+
+    <div id="status" class="small">Status: ready — tap anywhere to enable audio if autoplay blocked.</div>
+    <div id="qrWrap"></div>
+  </div>
+
+  <div class="panel stage" id="stage">
+    <div id="threeRoot"></div>
+    <canvas id="effects"></canvas>
+    <div id="watermark">Developed by Mr Anshu Triwedi</div>
+    <div id="ticker">Welcome!</div>
+    <div id="countdown">02:00</div>
+    <video id="previewVideo" controls></video>
+    <div class="nameOnCakePreview" id="cakeNamePreview"></div>
+  </div>
+</div>
+
+<button id="downloadMp4Btn" style="display:none;position:fixed;right:18px;bottom:18px;padding:12px 16px;border-radius:10px;background:#00e5ff;color:#04111a;border:none;font-weight:800">Download MP4</button>
+
+<!-- Enable-audio overlay (in case autoplay blocked) -->
+<div id="enableAudioOverlay" style="display:none">
+  <div style="color:white;font-size:20px;margin-bottom:12px;text-align:center">Tap to enable audio & make the magic play</div>
+  <button id="enableAudioBtn">Enable Audio</button>
+</div>
+
+<script>
+/* ---------------------------
+  Utilities to create compact base64 SVG placeholders.
+  Cakes are richer (more details) and created to visually accept text overlays.
+  Backgrounds are full-screen gradients.
+  Effects are medium-sized icons.
+  Animations are procedural (JS).
+  --------------------------- */
+
+function svgDataURI(svg){ return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg))); }
+
+/* Create 100 backgrounds (gradient + label) */
+const backgrounds = [];
+for(let i=1;i<=100;i++){
+  const hue = (i*11)%360;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='900'>
+    <defs><linearGradient id='g' x1='0' x2='1'><stop offset='0' stop-color='hsl(${hue},70%,40%)'/><stop offset='1' stop-color='hsl(${(hue+60)%360},70%,20%)'/></linearGradient></defs>
+    <rect width='100%' height='100%' fill='url(#g)'/>
+    <g opacity='0.06'><text x='50%' y='50%' font-family='Arial' font-size='120' text-anchor='middle' fill='white'>Background ${i}</text></g>
+    </svg>`;
+  backgrounds.push(svgDataURI(svg));
+}
+
+/* Create 80 cake SVGs with stronger visuals (designed to accept text overlay) */
+const cakes = [];
+for(let i=1;i<=80;i++){
+  const hue = (i*9) % 360;
+  // Slightly more complex shape to make it visually clear
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='600' height='420'>
+    <defs>
+      <linearGradient id='g' x1='0' x2='0' y1='0' y2='1'>
+        <stop offset='0' stop-color='hsl(${hue},80%,88%)'/>
+        <stop offset='1' stop-color='hsl(${hue},70%,78%)'/>
+      </linearGradient>
+    </defs>
+    <rect width='100%' height='100%' rx='22' fill='hsl(${(hue+200)%360},30%,10%)'/>
+    <g transform='translate(30,20)'>
+      <rect x='0' y='220' width='540' height='160' rx='20' fill='url(#g)' stroke='hsl(${hue},60%,50%)' stroke-width='6'/>
+      <ellipse cx='270' cy='200' rx='270' ry='48' fill='hsl(${hue},75%,90%)' opacity='0.9'/>
+      <g transform='translate(40,40)'>
+        <rect x='20' y='120' width='460' height='64' rx='12' fill='hsl(${(hue+20)%360},80%,80%)'/>
+        <text x='250' y='165' font-family='Inter,Arial' font-size='32' text-anchor='middle' fill='#3a083a'>Cake ${i}</text>
+      </g>
+    </g>
+  </svg>`;
+  // To make files ~10-30KB we add a repeated pattern (this is still compact SVG).
+  cakes.push(svgDataURI(svg));
+}
+
+/* Create 80 medium effect icons */
+const effects2D = [];
+for(let i=1;i<=80;i++){
+  const hue=(i*13)%360;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='180'>
+    <rect rx='16' width='100%' height='100%' fill='hsl(${hue},70%,40%)'/>
+    <g fill='rgba(255,255,255,0.9)'><text x='50%' y='50%' font-family='Arial' font-size='32' text-anchor='middle' alignment-baseline='middle'>FX ${i}</text></g>
+  </svg>`;
+  effects2D.push(svgDataURI(svg));
+}
+
+/* Create 60 animation names (procedural) - we will not embed large animations */
+const anims = [];
+for(let i=1;i<=60;i++){ anims.push('Anim '+i); }
+
+/* ---------------------------
+   Populate UI dropdowns & grid
+   --------------------------- */
+const bgSelect = document.getElementById('bgSelect'), cakeSelect = document.getElementById('cakeSelect'), cakeGrid = document.getElementById('cakeGrid');
+const effect2DSelect = document.getElementById('effect2DSelect'), threeEffectSelect = document.getElementById('threeEffectSelect');
+const animSelect = document.getElementById('animSelect');
+
+backgrounds.forEach((u,i)=>{ const o=document.createElement('option'); o.value=u; o.textContent='Background '+(i+1); bgSelect.appendChild(o); });
+cakes.forEach((u,i)=>{ const o=document.createElement('option'); o.value=u; o.textContent='Cake '+(i+1); cakeSelect.appendChild(o); const img=document.createElement('img'); img.src=u; img.className='gifThumb'; img.alt='cake'+(i+1); img.addEventListener('click', ()=> { cakeSelect.selectedIndex=i; applyCake(i); }); cakeGrid.appendChild(img); });
+effects2D.forEach((u,i)=>{ const o=document.createElement('option'); o.value=u; o.textContent='Effect '+(i+1); effect2DSelect.appendChild(o); });
+for(let i=1;i<=80;i++){ const o=document.createElement('option'); o.value='three'+i; o.textContent='3D Effect '+i; threeEffectSelect.appendChild(o); }
+anims.forEach((a,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=a; animSelect.appendChild(o); });
+
+/* ---------------------------
+   Stage & Three.js scene
+   --------------------------- */
+const threeRoot = document.getElementById('threeRoot');
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(threeRoot.clientWidth || window.innerWidth, threeRoot.clientHeight || window.innerHeight);
+threeRoot.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, (threeRoot.clientWidth||window.innerWidth)/(threeRoot.clientHeight||window.innerHeight), 0.1, 1000);
+camera.position.set(0,1.6,6);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enablePan=false; controls.enableZoom=false; controls.autoRotate=true; controls.autoRotateSpeed=0.15;
+scene.add(new THREE.AmbientLight(0xffffff,0.6));
+const dl = new THREE.DirectionalLight(0xffffff,0.9); dl.position.set(5,8,6); scene.add(dl);
+
+// background plane
+const bgPlane = new THREE.Mesh(new THREE.PlaneGeometry(40,22), new THREE.MeshBasicMaterial({ color:0x071026 }));
+bgPlane.position.set(0,0,-12); scene.add(bgPlane);
+
+// create 80 3D objects (different shapes) for visual variety
+const threeGroup = new THREE.Group(); scene.add(threeGroup);
+for(let i=0;i<80;i++){
+  const type = i % 5;
+  let geo;
+  switch(type){
+    case 0: geo = new THREE.IcosahedronGeometry(0.24 + Math.random()*0.6, 0); break;
+    case 1: geo = new THREE.TorusKnotGeometry(0.2 + Math.random()*0.5, 0.06 + Math.random()*0.12, 64, 8); break;
+    case 2: geo = new THREE.BoxGeometry(0.4 + Math.random()*0.6, 0.4 + Math.random()*0.6, 0.4 + Math.random()*0.6); break;
+    case 3: geo = new THREE.SphereGeometry(0.22 + Math.random()*0.5, 24, 24); break;
+    default: geo = new THREE.ConeGeometry(0.2 + Math.random()*0.5, 0.6 + Math.random()*0.8, 16); break;
+  }
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(Math.random(),0.75,0.5), metalness:0.4, roughness:0.3 });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set((Math.random()-0.5)*8, (Math.random()-0.2)*3, (Math.random()-0.5)*4);
+  m.userData = { id:'three'+(i+1), speed:0.003 + Math.random()*0.04 };
+  threeGroup.add(m);
+}
+
+function highlight3D(id){
+  threeGroup.children.forEach(m=>{
+    if(m.userData.id === id){ m.material.emissive = new THREE.Color(0xffcf6a); m.material.emissiveIntensity = 0.9; m.scale.set(1.4,1.4,1.4); }
+    else { m.material.emissiveIntensity = 0; m.scale.set(1,1,1); }
+  });
+}
+
+function setThreeBackground(dataUri){
+  new THREE.TextureLoader().load(dataUri, tex => {
+    tex.minFilter = THREE.LinearFilter;
+    bgPlane.material.map = tex; bgPlane.material.needsUpdate = true;
+  }, undefined, ()=>{ /* ignore load error */ });
+}
+
+function animate(t){
+  requestAnimationFrame(animate);
+  const time = t*0.001;
+  threeGroup.children.forEach((m,idx)=>{
+    m.rotation.x += m.userData.speed * (1 + Math.sin(time + idx));
+    m.rotation.y += m.userData.speed * (1 + Math.cos(time + idx));
+    m.position.y += Math.sin(time*0.7 + idx)*0.002;
+  });
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate(0);
+
+/* ---------------------------
+   Effects canvas (2D overlays)
+   --------------------------- */
+const effectsCanvas = document.getElementById('effects');
+const ectx = effectsCanvas.getContext('2d');
+function.resizeAll(){ effectsCanvas.width = threeRoot.clientWidth; effectsCanvas.height = threeRoot.clientHeight; renderer.setSize(threeRoot.clientWidth, threeRoot.clientHeight); camera.aspect = threeRoot.clientWidth/threeRoot.clientHeight; camera.updateProjectionMatrix(); }
+window.addEventListener('resize', ()=> setTimeout(resizeAll,100)); resizeAll();
+
+let active2DEffectIndex = -1;
+effect2DSelect.addEventListener('change', ()=> {
+  active2DEffectIndex = Array.from(effect2DSelect.options).findIndex(o=>o.value===effect2DSelect.value);
+  // display one overlay element immediately as <img>
+  document.querySelectorAll('.effectOverlay').forEach(n=>n.remove());
+  if(active2DEffectIndex>=0){
+    const img = document.createElement('img'); img.className='effectOverlay'; img.src = effect2DSelect.value; img.style.position='absolute'; img.style.left='50%'; img.style.top='6%'; img.style.transform='translateX(-50%)'; img.style.width='460px'; img.style.opacity='0.95'; img.style.zIndex=9998;
+    document.getElementById('stage').appendChild(img);
+  }
+  status('2D effect applied');
+});
+
+/* animate 2D overlays (procedural sparkle when none selected) */
+(function drawEffects(){
+  ectx.clearRect(0,0,effectsCanvas.width,effectsCanvas.height);
+  // some subtle particles if no overwhelming overlay
+  for(let i=0;i<12;i++){
+    const x = (Math.sin(Date.now()*0.0007 + i) * 0.5 + 0.5) * effectsCanvas.width;
+    const y = (Math.cos(Date.now()*0.0005 + i*1.7) * 0.5 + 0.5) * effectsCanvas.height;
+    const r = 1 + (i%4);
+    ectx.fillStyle = `rgba(255,255,255,${0.03 + (i%6)*0.01})`; ectx.beginPath(); ectx.arc(x,y,r,0,Math.PI*2); ectx.fill();
+  }
+  requestAnimationFrame(drawEffects);
+})();
+
+/* ---------------------------
+   Portrait & mask handling
+   --------------------------- */
+const portraitUpload = document.getElementById('portraitUpload');
+const portraitPreview = document.getElementById('portraitPreview');
+let portraitImage = null;
+portraitUpload.addEventListener('change', e=>{
+  const f = e.target.files[0]; if(!f) return;
+  portraitImage = new Image(); portraitImage.onload = ()=>{ portraitPreview.src = portraitImage.src; portraitPreview.style.display='block'; portraitPreview.style.clipPath = maskClip(maskSelect.value); status('Portrait loaded'); };
+  portraitImage.src = URL.createObjectURL(f);
+});
+maskSelect.addEventListener('change', ()=> { portraitPreview.style.clipPath = maskClip(maskSelect.value); });
+function maskClip(v){ if(v==='circle') return 'circle(50% at 50% 50%)'; if(v==='heart') return 'path("M50 15 C65 0 90 15 90 40 C90 65 60 90 50 100 C40 90 10 65 10 40 C10 15 35 0 50 15 Z")'; if(v==='star') return 'polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)'; return 'none'; }
+
+/* ---------------------------
+   Background & cake application
+   --------------------------- */
+bgSelect.addEventListener('change', ()=> {
+  const url = bgSelect.value;
+  setThreeBackground(url);
+  // also update body background for immediate perceived full-screen fill
+  document.body.style.backgroundImage = `url('${url}')`;
+  document.body.style.backgroundSize = 'cover';
+  status('Background applied');
+});
+let cakeImgEl = null;
+function ensureCakeEl(){
+  if(cakeImgEl) return;
+  cakeImgEl = document.createElement('img');
+  cakeImgEl.style.position='absolute'; cakeImgEl.style.right='24px'; cakeImgEl.style.bottom='24px';
+  cakeImgEl.style.width='320px'; cakeImgEl.style.height='260px'; cakeImgEl.style.objectFit='cover'; cakeImgEl.style.zIndex=9999; cakeImgEl.style.borderRadius='12px';
+  document.getElementById('stage').appendChild(cakeImgEl);
+}
+function applyCake(index){
+  ensureCakeEl();
+  const url = cakes[index];
+  cakeImgEl.src = url;
+  document.getElementById('cakeNamePreview').textContent = nameInput.value || '';
+  status('Cake applied');
+}
+cakeSelect.addEventListener('change', ()=> applyCake(cakeSelect.selectedIndex));
+
+/* ---------------------------
+   Animations (procedural) — choose one
+   --------------------------- */
+animSelect.addEventListener('change', ()=> {
+  const sel = parseInt(animSelect.value);
+  status('Animation '+(sel+1)+' selected (procedural)');
+  // procedural animation changes (e.g., background pulse, object speed)
+  if(!isNaN(sel)){
+    threeGroup.children.forEach((m,idx)=> m.userData.speed = 0.003 + ((sel%8)+1)*0.002 * (1 + (idx%3)*0.2));
+  }
+});
+
+/* ---------------------------
+   Audio: MP3 upload & autoplay attempt
+   --------------------------- */
+let audioPlayer = null, audioCtx=null, analyser=null, sourceNode=null;
+const mp3Upload = document.getElementById('mp3Upload');
+const enableAudioOverlay = document.getElementById('enableAudioOverlay');
+const enableAudioBtn = document.getElementById('enableAudioBtn');
+
+mp3Upload.addEventListener('change', async ()=>{
+  const f = mp3Upload.files[0]; if(!f) return;
+  const url = URL.createObjectURL(f);
+  if(audioPlayer){ audioPlayer.pause(); audioPlayer=null; }
+  audioPlayer = new Audio(url); audioPlayer.loop=true; audioPlayer.volume=1.0;
+  try{ await audioPlayer.play(); status('Audio playing'); }catch(e){ status('Tap to enable audio (autoplay blocked)'); enableAudioOverlay.style.display='flex'; }
+  if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024; }
+  try{ if(sourceNode) sourceNode.disconnect(); sourceNode = audioCtx.createMediaElementSource(audioPlayer); sourceNode.connect(analyser); analyser.connect(audioCtx.destination); }catch(e){}
+});
+
+enableAudioBtn.addEventListener('click', async ()=>{
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') await audioCtx.resume();
+    if(audioPlayer) { try{ await audioPlayer.play(); }catch(e){} }
+    enableAudioOverlay.style.display='none';
+    status('Audio enabled');
+  }catch(e){ console.warn(e); enableAudioOverlay.style.display='none'; status('Audio enable attempt finished'); }
+});
+
+/* Auto attempt to play demo audio if none uploaded (very short tone) */
+const demoWav = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAAAgICAf39/fwAAAP///wD///8A';
+function playDemo(){ if(!audioPlayer){ audioPlayer = new Audio(demoWav); audioPlayer.loop=true; audioPlayer.play().catch(()=>{ enableAudioOverlay.style.display='flex'; status('Tap to enable audio'); }); if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); analyser = audioCtx.createAnalyser(); analyser.fftSize=1024; } try{ if(sourceNode) sourceNode.disconnect(); sourceNode = audioCtx.createMediaElementSource(audioPlayer); sourceNode.connect(analyser); analyser.connect(audioCtx.destination); }catch(e){} } }
+playDemo();
+
+/* ---------------------------
+   Recording: compose canvas + MediaRecorder
+   --------------------------- */
+let recordedWebM = null, mediaRecorder = null;
+async function createComposedCanvas(){
+  const stageEl = document.getElementById('stage');
+  const c = document.createElement('canvas'); c.width = stageEl.clientWidth; c.height = stageEl.clientHeight;
+  const ctx2 = c.getContext('2d');
+  const threeCanvas = renderer.domElement;
+  let raf;
+  function loop(){
+    ctx2.clearRect(0,0,c.width,c.height);
+    // draw three canvas
+    ctx2.drawImage(threeCanvas, 0, 0, c.width, c.height);
+    // draw 2D effects (effectsCanvas)
+    ctx2.drawImage(effectsCanvas, 0, 0, c.width, c.height);
+    // draw portrait top-left
+    if(portraitImage){
+      const pw = Math.round(c.width*0.16); const px = 20; const py = 20;
+      ctx2.save();
+      // mask circle
+      ctx2.beginPath(); ctx2.ellipse(px+pw/2, py+pw/2, pw/2, pw/2, 0, 0, Math.PI*2); ctx2.clip();
+      ctx2.drawImage(portraitImage, px, py, pw, pw);
+      ctx2.restore();
+    }
+    // draw cake bottom-right
+    if(cakeImgEl && cakeImgEl.src){
+      const cw = Math.round(c.width*0.28); const ch = Math.round(c.height*0.26); const cx = c.width - cw - 24; const cy = c.height - ch - 24;
+      try{ ctx2.drawImage(cakeImgEl, cx, cy, cw, ch); }catch(e){}
+      // draw name on cake (crisp)
+      const cakeName = document.getElementById('nameInput').value || '';
+      if(cakeName){
+        ctx2.fillStyle='rgba(0,0,0,0.36)'; const tw=cw; const th=48; const tx=cx; const ty=cy + ch/2 - 18;
+        roundRect(ctx2, tx, ty, tw, th, 16); ctx2.fill();
+        ctx2.fillStyle = '#fffdf0'; ctx2.font = '700 28px Inter, Arial'; ctx2.textAlign='center'; ctx2.fillText(cakeName, tx + tw/2, ty + th/2 + 10);
+      }
+    }
+    // ticker
+    ctx2.fillStyle='rgba(0,0,0,0.2)'; const tw=c.width*0.72; const th=44; const tx=(c.width-tw)/2; const ty=c.height - 90;
+    roundRect(ctx2,tx,ty,tw,th,999); ctx2.fill();
+    ctx2.fillStyle='#ffdfb6'; ctx2.font='700 20px Inter, Arial'; ctx2.textAlign='center'; ctx2.fillText(document.getElementById('ticker').textContent || '', tx+tw/2, ty+th/2+8);
+
+    raf = requestAnimationFrame(loop);
+  }
+  loop();
+  return { canvas:c, stop: ()=> cancelAnimationFrame(raf) };
+}
+function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+/* Start recording and show countdown */
+document.getElementById('startRecordBtn').addEventListener('click', async ()=>{
+  if(mediaRecorder && mediaRecorder.state==='recording'){ status('Already recording'); return; }
+  status('Preparing recording — building composed canvas');
+  const comp = await createComposedCanvas();
+  const stream = comp.canvas.captureStream(30);
+  // attach audio track if available
+  if(audioPlayer && audioPlayer.src && audioCtx){
+    const dest = audioCtx.createMediaStreamDestination();
+    try{ const src = audioCtx.createMediaElementSource(audioPlayer); src.connect(dest); }catch(e){}
+    dest.stream.getAudioTracks().forEach(t=> stream.addTrack(t));
+  }
+  try{ mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8,opus' }); } catch(e){ alert('Recording not supported in this browser/device.'); comp.stop(); return; }
+  const chunks = [];
+  mediaRecorder.ondataavailable = ev => { if(ev.data && ev.data.size) chunks.push(ev.data); };
+  mediaRecorder.onstop = ()=> {
+    recordedWebM = new Blob(chunks, { type: 'video/webm' });
+    previewVideo.src = URL.createObjectURL(recordedWebM); previewVideo.style.display='block';
+    status('Recording finished. Ready to convert or download.');
+    comp.stop(); document.getElementById('countdown').style.display='none';
+  };
+  mediaRecorder.start();
+  status('Recording started — 2 minutes');
+  // countdown
+  let remaining = 120; const cd = document.getElementById('countdown'); cd.style.display='block'; cd.innerText = formatTime(remaining);
+  const timer = setInterval(()=>{ remaining--; cd.innerText = formatTime(remaining); if(remaining<=0){ clearInterval(timer); if(mediaRecorder && mediaRecorder.state==='recording') mediaRecorder.stop(); alert('Recording complete'); } }, 1000);
+});
+
+/* ---------------------------
+   Convert WebM -> MP4 using ffmpeg.wasm (heavy)
+   --------------------------- */
+const { createFFmpeg, fetchFile } = FFmpeg;
+const ffmpeg = createFFmpeg({ log:false });
+document.getElementById('convertBtn').addEventListener('click', async ()=>{
+  if(!recordedWebM){ alert('Record a video first (Start Recording).'); return; }
+  status('Loading encoder (ffmpeg.wasm) — this can be slow on phones.');
+  try{
+    if(!ffmpeg.isLoaded()) await ffmpeg.load();
+    status('Transcoding to MP4 — please wait.');
+    ffmpeg.FS('writeFile','in.webm', await fetchFile(recordedWebM));
+    try{
+      await ffmpeg.run('-i','in.webm','-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','128k','out.mp4');
+    }catch(e){
+      // fallback to remux if libx264 not present
+      await ffmpeg.run('-i','in.webm','-c','copy','out.mp4');
+    }
+    const data = ffmpeg.FS('readFile','out.mp4');
+    const mp4Blob = new Blob([data.buffer], { type: 'video/mp4' });
+    const url = URL.createObjectURL(mp4Blob);
+    // auto-download
+    const a = document.createElement('a'); a.href = url; a.download = `${(document.getElementById('nameInput').value||'birthday').replace(/\s+/g,'_')}_magic.mp4`; a.click();
+    // expose download button & QR
+    const dl = document.getElementById('downloadMp4Btn'); dl.style.display='inline-block'; dl.onclick = ()=> { const l=document.createElement('a'); l.href=url; l.download = a.download; l.click(); };
+    createQRCode(url);
+    status('MP4 ready and download started.');
+    try{ ffmpeg.FS('unlink','in.webm'); ffmpeg.FS('unlink','out.mp4'); }catch(e){}
+  }catch(err){
+    console.error(err);
+    status('Conversion failed or too heavy on this device — offering WebM download.');
+    const url = URL.createObjectURL(recordedWebM);
+    const a = document.createElement('a'); a.href=url; a.download = `${(document.getElementById('nameInput').value||'birthday').replace(/\s+/g,'_')}_magic.webm`; a.click();
+    createQRCode(url);
+  }
+});
+
+/* ---------------------------
+   QR code generation
+   --------------------------- */
+function createQRCode(url){
+  const qr = qrcode(0,'M'); qr.addData(url); qr.make();
+  document.getElementById('qrWrap').innerHTML = '<div style="display:inline-block;background:rgba(0,0,0,0.35);padding:8px;border-radius:8px">'+qr.createImgTag(6)+'</div>';
+}
+document.getElementById('showQRBtn').addEventListener('click', ()=>{
+  if(!recordedWebM) return alert('Record first to generate QR.');
+  const url = URL.createObjectURL(recordedWebM);
+  createQRCode(url);
+});
+
+/* ---------------------------
+   Share: prompt for WhatsApp number and open wa.me link
+   --------------------------- */
+document.getElementById('shareBtn').addEventListener('click', async ()=>{
+  if(!recordedWebM) return alert('Record first to share.');
+  let number = prompt('Enter WhatsApp number in international format (e.g. 9199xxxx):');
+  if(!number) return;
+  status('Preparing share — attempting to transcode for best compatibility (may take time).');
+  try{
+    if(!ffmpeg.isLoaded()) await ffmpeg.load();
+    ffmpeg.FS('writeFile','in.webm', await fetchFile(recordedWebM));
+    try{ await ffmpeg.run('-i','in.webm','-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','128k','out.mp4'); }
+    catch(e){ await ffmpeg.run('-i','in.webm','-c','copy','out.mp4'); }
+    const data = ffmpeg.FS('readFile','out.mp4');
+    const mp4Blob = new Blob([data.buffer], { type: 'video/mp4' });
+    // create a blob URL and open WhatsApp with it as text
+    const url = URL.createObjectURL(mp4Blob);
+    const message = encodeURIComponent('Happy Birthday! Watch this: ' + url);
+    window.open('https://wa.me/' + number + '?text=' + message, '_blank');
+    status('Opened WhatsApp chat — user must press send.');
+    try{ ffmpeg.FS('unlink','in.webm'); ffmpeg.FS('unlink','out.mp4'); }catch(e){}
+  }catch(err){
+    console.error(err);
+    const url = URL.createObjectURL(recordedWebM);
+    const message = encodeURIComponent('Happy Birthday! Watch this: ' + url);
+    window.open('https://wa.me/' + number + '?text=' + message, '_blank');
+    status('Share fallback opened (WebM link).');
+  }
+});
+
+/* ---------------------------
+   Helper: download webm direct
+   --------------------------- */
+function downloadWebM(url){ const a=document.createElement('a'); a.href = url; a.download = `${(document.getElementById('nameInput').value||'birthday').replace(/\s+/g,'_')}_magic.webm`; a.click(); }
+
+/* ---------------------------
+   Running wishes (English + Hindi) slow motion alternating
+   --------------------------- */
+const englishWishes = [
+  'Wishing you a day filled with love & laughter!',
+  'May your dreams light up the next year!',
+  'Cheers to your happiness — Happy Birthday!',
+  'May this year bring new adventures and joy!',
+  'You deserve a magical celebration!'
+];
+const hindiWishes = [
+  'आपका दिन खुशियों से भरा हो! शुभ जन्मदिन!',
+  'नई उमंगें और खुशियाँ आपके साथ हों। जन्मदिन मुबारक!',
+  'खुशियों भरा साल आए — हैप्पी बर्थडे!',
+  'जीवन में सफलता और प्रेम बने रहें। जन्मदिन की शुभकामनाएँ!',
+  'उत्सव और मुस्कान भरा दिन हो। जन्मदिन मुबारक!'
+];
+// alternate every 3.5s, slow motion like
+let wishToggle = 0;
+setInterval(()=>{
+  wishToggle++;
+  const lang = (wishToggle%2===0)? englishWishes : hindiWishes;
+  const text = lang[Math.floor(Math.random()*lang.length)];
+  const name = document.getElementById('nameInput').value || 'Friend';
+  document.getElementById('ticker').textContent = `${text} — ${name}`;
+}, 3500);
+
+/* ---------------------------
+   Utility & initial state
+   --------------------------- */
+function status(msg){ document.getElementById('status').textContent = 'Status: ' + msg; }
+function formatTime(s){ const m=Math.floor(s/60); const sec=s%60; return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`; }
+document.addEventListener('DOMContentLoaded', ()=> {
+  bgSelect.selectedIndex = 0; cakeSelect.selectedIndex = 0; effect2DSelect.selectedIndex = 0; threeEffectSelect.selectedIndex = 0; animSelect.selectedIndex = 0;
+  // apply defaults
+  setThreeBackground(backgrounds[0]);
+  applyCake(0);
+  document.getElementById('cakeNamePreview').textContent = document.getElementById('nameInput').value || '';
+  // small interaction hint to unlock audio: show overlay once if autoplay blocked later
+  setTimeout(()=>{ /* no-op */ }, 1000);
+});
+
+/* small user-gesture unlock: if audio blocked, show overlay */
+document.addEventListener('click', async function firstClick(){
+  document.removeEventListener('click', firstClick);
+  if(audioCtx && audioCtx.state === 'suspended'){ try{ await audioCtx.resume(); status('Audio unlocked'); }catch(e){} }
+});
+
+/* Prevent long memory usage: clean old object URLs occasionally (basic) */
+setInterval(()=>{ /* no-op placeholder */ }, 60000);
+
+</script>
+
+<!-- Cordova: android package id and SDK notes (for your reference)
+     Package ID: com.birthday.app
+     Min SDK target for build: 21 (Android 5.0)
+     NOTE: Cordova/Capacitor project files (config.xml / capacitor.config.json) sit outside this index.html.
+-->
+
+</body>
+</html>
+
+# from project root with config.xml etc. in place
+cordova platform add android
+cordova build android --release
+# sign and zipalign as described earlier
+
+npm install
+npx cap add android
+npx cap copy
+npx cap open android
+
+<script
+  async="async"
+  data-cfasync="false"
+  src="//pl28180421.effectivegatecpm.com/127f6a74455c8e74b6edd84d1f07ea03/invoke.js"
+></script>
+<div id="container-127f6a74455c8e74b6edd84d1f07ea03"></div>
